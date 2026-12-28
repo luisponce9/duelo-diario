@@ -1,5 +1,5 @@
 import { Button, Container, Row, Col, Table, Modal, Form } from "react-bootstrap"
-import { useState, useContext } from "react";
+import { useState, useContext, useEffect } from "react";
 
 import { juegos } from '../data/juegos';
 import { usuarios } from '../data/usuarios'
@@ -8,7 +8,8 @@ import { RegistrosContext } from "../context/RegistrosContext";
 
 import { evaluarGanador } from '../assets/js/ranking'
 import { extraerValor } from "../assets/js/extraerValor";
-import { formatearTiempo } from "../assets/js/formatearTiempo";
+import { formatearSegundos } from "../assets/js/formatearSegundos";
+import { obtenerComienzoSesion, obtenerEstadoBloqueoJuego } from "../assets/js/sesionDiaria"
 
 import CardJuego from "../components/CardJuego";
 
@@ -17,7 +18,19 @@ const Home = () => {
     const [usuarioId, setUsuarioId] = useState(usuarios[0].id)
     const [textoPegado, setTextoPegado] = useState('')
 
-    const {registros, guardarRegistro} = useContext(RegistrosContext)
+    const { registros, guardarRegistro } = useContext(RegistrosContext)
+
+    const [reloj, setReloj] = useState(new Date())
+
+    useEffect(() => {
+        const idReloj = setInterval(() => {
+            setReloj(new Date())
+        }, 1000)
+
+        return (() => {
+            clearInterval(idReloj)
+        })
+    }, [])
 
     const abrirModal = (juego) => {
         setJuegoSeleccionado(juego)
@@ -26,11 +39,11 @@ const Home = () => {
 
     const guardar = (e) => {
         e.preventDefault()
-        if(!resultadoDetectado) return
+        if (!resultadoDetectado) return
 
         const nuevoRegistro = {
             id: `R-${Date.now()}`,
-            fecha: fechaHoy,
+            fecha: fechaSesion,
             usuarioId,
             juegoId: juegoSeleccionado.id,
             valor: resultadoDetectado.valor,
@@ -50,9 +63,9 @@ const Home = () => {
         extraerValor(juegoSeleccionado.id, textoPegado)
         : null;
 
-
-    const fechaHoy = new Date().toLocaleDateString('en-CA');
-    const registrosHoy = registros.filter((r) => r.fecha === fechaHoy)
+    const comienzoSesion = obtenerComienzoSesion(reloj)
+    const fechaSesion = comienzoSesion.toLocaleDateString('en-CA')
+    const registrosHoy = registros.filter((r) => r.fecha === fechaSesion)
 
     const puntajeTotal = {}
     usuarios.forEach((u) => {
@@ -78,17 +91,26 @@ const Home = () => {
             <Row> {/*Cards con la data de cada juego y los botones para abrir y cargar resultados a la pag*/}
                 <Col xs={12} lg={8}>
                     <Row xs={1} sm={2}>
-                        {juegos.map((juego) => (
+                        {juegos.map((juego) => {
+                            const estadoTiempo = obtenerEstadoBloqueoJuego(reloj, comienzoSesion, juego.horaReinicio)
+
+                            const registrosDelJuego = registrosHoy.filter((r) => r.juegoId == juego.id)
+
+                            return(
                             <Col key={juego.id}>
-                                <CardJuego juego={juego} cargarResultado={abrirModal} />
-                            </Col>
-                        ))}
+                                <CardJuego 
+                                juego={juego} 
+                                cargarResultado={abrirModal} 
+                                tiempoRestante={estadoTiempo.textoTiempo} 
+                                estado_bloqueo={registrosDelJuego.length >= usuarios.length || estadoTiempo.bloqueado}/>
+                            </Col>)
+                        })}
                     </Row>
                 </Col>
 
                 <Col xs={12} lg={4}> {/*Tabla ranking*/}
 
-                <h2 className="text-center my-3">Ranking de hoy</h2>
+                    <h2 className="text-center my-3">Ranking de hoy</h2>
 
                     <Table responsive bordered size="sm">
                         <thead>
@@ -127,8 +149,8 @@ const Home = () => {
                                             if (reg) {
                                                 textoCelda = reg.completado
                                                     ? juego.unidad == 'seg'
-                                                        ? formatearTiempo(reg.valor) : reg.valor
-                                                        : 'X';
+                                                        ? formatearSegundos(reg.valor) : reg.valor
+                                                    : 'X';
                                             }
                                             return (
                                                 <td key={usuario.id} className={claseCelda}>
@@ -153,62 +175,62 @@ const Home = () => {
                         </tfoot>
                     </Table>
                 </Col>
-            </Row>
+            </Row >
 
-            <Modal show={juegoSeleccionado !== null} onHide={cerrarModal} centered>
-                <Modal.Header closeButton>
-                    <Modal.Title>
-                        Cargar {juegoSeleccionado?.nombre}
-                    </Modal.Title>
-                </Modal.Header>
+    <Modal show={juegoSeleccionado !== null} onHide={cerrarModal} centered>
+        <Modal.Header closeButton>
+            <Modal.Title>
+                Cargar {juegoSeleccionado?.nombre}
+            </Modal.Title>
+        </Modal.Header>
 
-                <Form onSubmit={guardar}>
-                    <Modal.Body>
-                        <Form.Group className="mb-3">
-                            <Form.Label>Jugador</Form.Label>
-                            <Form.Select
-                                value={usuarioId}
-                                onChange={(e) => setUsuarioId(e.target.value)}>
-                                {usuarios.map((u) => (
-                                    <option key={u.id} value={u.id}>
-                                        {u.nombre}
-                                    </option>
-                                ))}
-                            </Form.Select>
-                        </Form.Group>
+        <Form onSubmit={guardar}>
+            <Modal.Body>
+                <Form.Group className="mb-3">
+                    <Form.Label>Jugador</Form.Label>
+                    <Form.Select
+                        value={usuarioId}
+                        onChange={(e) => setUsuarioId(e.target.value)}>
+                        {usuarios.map((u) => (
+                            <option key={u.id} value={u.id}>
+                                {u.nombre}
+                            </option>
+                        ))}
+                    </Form.Select>
+                </Form.Group>
 
-                        <Form.Group className="mb-3">
-                            <Form.Label>Mensaje con el resultado</Form.Label>
-                            <Form.Control
-                                as="textarea"
-                                rows={5}
-                                placeholder="Wordle Español #N — X/6...."
-                                value={textoPegado}
-                                onChange={(e) => setTextoPegado(e.target.value)}
-                            />
-                        </Form.Group>
+                <Form.Group className="mb-3">
+                    <Form.Label>Mensaje con el resultado</Form.Label>
+                    <Form.Control
+                        as="textarea"
+                        rows={5}
+                        placeholder="Wordle Español #N — X/6...."
+                        value={textoPegado}
+                        onChange={(e) => setTextoPegado(e.target.value)}
+                    />
+                </Form.Group>
 
-                        {textoPegado.trim() !== '' && (
-                            <div className={`alert py-2 ${resultadoDetectado ? 'alert-success' : 'alert-danger'}`}>
-                                {resultadoDetectado
-                                    ? resultadoDetectado.completado
-                                        ? `Detectado: ${resultadoDetectado.valor} ${juegoSeleccionado?.unidad}`
-                                        : 'Detectado: Partida perdida (X)'
-                                    : 'No se pudo leer el formato de este juego. Revisá que el texto esté bien y hayas entrado al juego correcto.'}
-                            </div>
-                        )}
-                    </Modal.Body>
-                    <Modal.Footer>
-                        <Button variant="secondary" onClick={cerrarModal}>
-                            Cancelar
-                        </Button>
-                        <Button variant="primary" type="submit" disabled={!resultadoDetectado}>
-                            Guardar
-                        </Button>
-                    </Modal.Footer>
-                </Form>
-            </Modal>
-        </Container>
+                {textoPegado.trim() !== '' && (
+                    <div className={`alert py-2 ${resultadoDetectado ? 'alert-success' : 'alert-danger'}`}>
+                        {resultadoDetectado
+                            ? resultadoDetectado.completado
+                                ? `Detectado: ${resultadoDetectado.valor} ${juegoSeleccionado?.unidad}`
+                                : 'Detectado: Partida perdida (X)'
+                            : 'No se pudo leer el formato de este juego. Revisá que el texto esté bien y hayas entrado al juego correcto.'}
+                    </div>
+                )}
+            </Modal.Body>
+            <Modal.Footer>
+                <Button variant="secondary" onClick={cerrarModal}>
+                    Cancelar
+                </Button>
+                <Button variant="primary" type="submit" disabled={!resultadoDetectado}>
+                    Guardar
+                </Button>
+            </Modal.Footer>
+        </Form>
+    </Modal>
+        </Container >
     )
 }
 

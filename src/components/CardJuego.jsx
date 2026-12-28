@@ -1,7 +1,7 @@
 import { Card, Button } from "react-bootstrap";
 
-const CardJuego = ({ juego, cargarResultado }) => {
-    const { id, nombre, logo, link, estado_bloqueo, contador_bloqueo } = juego
+const CardJuego = ({ juego, cargarResultado, tiempoRestante, estado_bloqueo }) => {
+    const { id, nombre, logo, link } = juego
 
     return (
         <Card>
@@ -18,6 +18,8 @@ const CardJuego = ({ juego, cargarResultado }) => {
 
             <Card.Body className="d-flex flex-column text-center">
                 <Card.Title>{nombre}</Card.Title>
+
+                {tiempoRestante}
 
                 <div className="d-flex g-2 mt-auto">
                     <Button
