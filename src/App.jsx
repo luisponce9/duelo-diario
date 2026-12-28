@@ -5,12 +5,14 @@ import Home from "./pages/Home"
 import Stats from "./pages/Stats"
 import NotFound from "./pages/NotFound"
 
+import RegistrosProvider from "./context/RegistrosContext"
+
 import { Route, Routes } from 'react-router-dom'
 
 function App() {
 
   return (
-    <>
+    <RegistrosProvider>
       <MiNavbar />
       <Routes>
         <Route
@@ -23,7 +25,7 @@ function App() {
           path="*"
           element={<NotFound />} />
       </Routes>
-    </>
+    </RegistrosProvider>
   )
 }
 

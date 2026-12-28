@@ -1,25 +1,45 @@
 import { Button, Container, Row, Col, Table, Modal, Form } from "react-bootstrap"
-import { useState } from "react";
+import { useState, useContext } from "react";
 
 import { juegos } from '../data/juegos';
 import { usuarios } from '../data/usuarios'
-import { registros as registrosIniciales } from '../data/registros'
+
+import { RegistrosContext } from "../context/RegistrosContext";
 
 import { evaluarGanador } from '../assets/js/ranking'
 import { extraerValor } from "../assets/js/extraerValor";
+import { formatearTiempo } from "../assets/js/formatearTiempo";
 
 import CardJuego from "../components/CardJuego";
 
 const Home = () => {
-    const [registros, setRegistros] = useState(registrosIniciales)
     const [juegoSeleccionado, setJuegoSeleccionado] = useState(null)
-
     const [usuarioId, setUsuarioId] = useState(usuarios[0].id)
     const [textoPegado, setTextoPegado] = useState('')
+
+    const {registros, guardarRegistro} = useContext(RegistrosContext)
 
     const abrirModal = (juego) => {
         setJuegoSeleccionado(juego)
         setTextoPegado('')
+    }
+
+    const guardar = (e) => {
+        e.preventDefault()
+        if(!resultadoDetectado) return
+
+        const nuevoRegistro = {
+            id: `R-${Date.now()}`,
+            fecha: fechaHoy,
+            usuarioId,
+            juegoId: juegoSeleccionado.id,
+            valor: resultadoDetectado.valor,
+            completado: resultadoDetectado.completado,
+            raw: textoPegado
+        }
+
+        guardarRegistro(nuevoRegistro)
+        cerrarModal()
     }
 
     const cerrarModal = () => {
@@ -30,32 +50,9 @@ const Home = () => {
         extraerValor(juegoSeleccionado.id, textoPegado)
         : null;
 
-    const guardar = (e) => {
-        e.preventDefault()
-        if (!resultadoDetectado) return;
 
-        const nuevoRegistro = {
-            id: `R-${Date.now()}`,
-            fecha: fechaPrueba,
-            usuarioId,
-            juegoId: juegoSeleccionado.id,
-            valor: resultadoDetectado.valor,
-            completado: resultadoDetectado.completado,
-            raw: textoPegado
-        }
-
-        setRegistros((prev) => {
-            const sinDuplicado = prev.filter(
-                (r) => !(r.fecha === fechaPrueba && r.usuarioId === usuarioId && r.juegoId === juegoSeleccionado.id)
-            )
-            return [...sinDuplicado, nuevoRegistro]
-        })
-
-        cerrarModal()
-    }
-
-    const fechaPrueba = '2026-12-25';
-    const registrosHoy = registros.filter((r) => r.fecha === fechaPrueba)
+    const fechaHoy = new Date().toLocaleDateString('en-CA');
+    const registrosHoy = registros.filter((r) => r.fecha === fechaHoy)
 
     const puntajeTotal = {}
     usuarios.forEach((u) => {
@@ -89,9 +86,10 @@ const Home = () => {
                     </Row>
                 </Col>
 
+                <Col xs={12} lg={4}> {/*Tabla ranking*/}
+
                 <h2 className="text-center my-3">Ranking de hoy</h2>
 
-                <Col xs={12} lg={4}> {/*Tabla ranking*/}
                     <Table responsive bordered size="sm">
                         <thead>
                             <tr>
@@ -127,7 +125,10 @@ const Home = () => {
 
                                             let textoCelda = '-';
                                             if (reg) {
-                                                textoCelda = reg.completado ? reg.valor : 'X';
+                                                textoCelda = reg.completado
+                                                    ? juego.unidad == 'seg'
+                                                        ? formatearTiempo(reg.valor) : reg.valor
+                                                        : 'X';
                                             }
                                             return (
                                                 <td key={usuario.id} className={claseCelda}>
